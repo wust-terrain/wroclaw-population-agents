@@ -1,0 +1,42 @@
+# Przykłady:
+#   docker compose run --rm eksperyment agenci.eksperyment eksperymenty/arkusze_haiku.toml --na-sucho
+#   docker compose run --rm eksperyment agenci.eksperyment eksperymenty/arkusze_haiku.toml
+#   docker compose run --rm eksperyment agenci.ewaluacja
+#   docker compose run --rm eksperyment ortofoto.pobierz 6.148.12.04.2
+#   docker compose run --rm --entrypoint pytest eksperyment
+#   docker compose --profile gpu up -d vllm   # lokalny Qwen; potem eksperymenty z `model = "Qwen/Qwen3.8-27B"`
+services:
+  eksperyment:
+    build: .
+    image: wroclaw-population-agents
+    network_mode: host
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_KEY:-${ANTHROPIC_API_KEY:-}}
+      ROWNOLEGLE: ${ROWNOLEGLE:-4}
+      LOKALNY_URL: ${LOKALNY_URL:-http://localhost:8000/v1}
+      LOKALNY_KLUCZ: ${LOKALNY_KLUCZ:-brak}
+    volumes:
+      - ./data:/app/data
+      - ./wyniki:/app/wyniki
+      - ./eksperymenty:/app/eksperymenty
+    user: "${UID:-0}:${GID:-0}"
+
+  vllm:
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:latest
+    command: ["--model", "${VLLM_MODEL:-Qwen/Qwen3.8-27B}", "--max-model-len", "${VLLM_MAX_LEN:-16384}"]
+    ports:
+      - "8000:8000"
+    ipc: host
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  hf-cache:
